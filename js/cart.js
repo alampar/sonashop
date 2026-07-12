@@ -318,6 +318,10 @@ function openCheckout() {
     document.getElementById("order-success").hidden = true;
     document.getElementById("checkout-modal").classList.add("open");
     document.getElementById("checkout-overlay").classList.add("show");
+    // Scroll to top so summary is always visible on mobile
+    requestAnimationFrame(() => {
+        document.getElementById("checkout-modal").scrollTop = 0;
+    });
 }
 
 function closeCheckout() {
