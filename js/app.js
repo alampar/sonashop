@@ -33,11 +33,10 @@ function renderProducts(products) {
         return;
     }
     container.innerHTML = products.map(product => {
-        const { _idx: idx, _stock: stock, _images, _status } = product;
+        const { _idx: idx, _stock: stock, _imgs: imgs, _status } = product;
         const inactive   = _status === "inactive";
         const outOfStock = inactive || (!isNaN(stock) && stock === 0);
         const lowStock   = !inactive && !isNaN(stock) && stock > 0 && stock <= 5;
-        const imgs = _images.filter(Boolean);
         const imageHTML = imgs.length > 1
             ? `<div class="carousel">
                 ${imgs.map((src, i) => `<img src="${src}" class="carousel-img${i === 0 ? " active" : ""}" alt="${product.Name}" loading="lazy">`).join("")}
@@ -54,13 +53,55 @@ function renderProducts(products) {
                 <p class="description">${product.Description || ""}</p>
                 <p class="price">&#8377;${product.Price}</p>
                 ${lowStock ? `<p class="stock-badge">Only ${stock} left!</p>` : ""}
-                <button class="add-to-cart-btn" data-idx="${idx}"${outOfStock ? " disabled" : ""}>
-                    ${outOfStock ? "Out of Stock" : "Add to Cart"}
-                </button>
+                <div class="card-qty" data-idx="${idx}">${buildCardQtyHTML(idx, product, outOfStock)}</div>
             </div>
         </div>`;
     }).join("");
 }
+
+/* ── Inline card qty helpers ── */
+
+function buildCardQtyHTML(idx, product, outOfStock) {
+    if (outOfStock) return `<button class="add-to-cart-btn" disabled>Out of Stock</button>`;
+    const cartItem   = typeof cart !== "undefined" ? cart.find(i => i.product.Name === product.Name) : null;
+    const qty        = cartItem ? cartItem.qty : 0;
+    const stockLimit = product._stockLimit != null ? product._stockLimit : Infinity;
+    const atMax      = stockLimit !== Infinity && qty >= stockLimit;
+    if (qty > 0) return `
+        <div class="card-qty-controls">
+            <button class="card-qty-btn card-qty-minus" data-idx="${idx}">&#8722;</button>
+            <span class="card-qty-value">${qty}</span>
+            <button class="card-qty-btn card-qty-plus" data-idx="${idx}"${atMax ? " disabled" : ""}>+</button>
+        </div>`;
+    return `<button class="add-to-cart-btn" data-idx="${idx}">Add to Cart</button>`;
+}
+
+function renderCardQty(productIdx) {
+    const container = document.querySelector(`.card-qty[data-idx="${productIdx}"]`);
+    if (!container) return;
+    const product = allProducts[productIdx];
+    if (!product) return;
+    const inactive   = product._status === "inactive";
+    const outOfStock = inactive || (!isNaN(product._stock) && product._stock === 0);
+    container.innerHTML = buildCardQtyHTML(productIdx, product, outOfStock);
+}
+
+// Inline card qty event delegation
+document.getElementById("products").addEventListener("click", e => {
+    const plusBtn  = e.target.closest(".card-qty-plus");
+    const minusBtn = e.target.closest(".card-qty-minus");
+    if (!plusBtn && !minusBtn) return;
+    const idx     = parseInt((plusBtn || minusBtn).dataset.idx);
+    const product = allProducts[idx];
+    if (!product) return;
+    const cartIdx = cart.findIndex(item => item.product.Name === product.Name);
+    if (plusBtn) {
+        if (cartIdx !== -1) updateQty(cartIdx, 1);
+        else addToCart(product, false); // add silently — no drawer
+    } else {
+        if (cartIdx !== -1) updateQty(cartIdx, -1);
+    }
+});
 
 function applyFilters() {
     const query = document.getElementById("search").value.trim().toLowerCase();
@@ -107,23 +148,28 @@ function debounce(fn, ms) {
 
 function preprocessProducts(products) {
     products.forEach((p, i) => {
-        p._idx    = i;
-        p._status = getActiveStatus(p);
-        p._stock  = parseInt(p.Stock);
+        p._idx        = i;
+        p._status     = getActiveStatus(p);
+        p._stock      = parseInt(p.Stock);
+        p._stockLimit = isNaN(p._stock) ? Infinity : p._stock; // avoids parseInt on every render
+        p._price      = parseFloat(p.Price) || 0;              // avoids parseFloat on every total
         // Collect ImageURL1, ImageURL2, ... (up to 5). Falls back to legacy ImageURL.
         const rawImgs = [];
         for (let n = 1; n <= 5; n++) { if (p[`ImageURL${n}`]) rawImgs.push(p[`ImageURL${n}`]); }
         if (!rawImgs.length && p.ImageURL) rawImgs.push(p.ImageURL);
         p._images = rawImgs.map(convertDriveURL).filter(Boolean);
         if (!p._images.length) p._images = [""];
-        p._imgURL = p._images[0]; // primary image — used by cart
+        p._imgs   = p._images.filter(Boolean); // pre-filtered — avoids filter on every render
+        p._imgURL = p._images[0];
         p._search = ((p.Name || "") + " " + (p.Description || "")).toLowerCase();
     });
 }
 
 document.getElementById("search").addEventListener("input", debounce(applyFilters, 200));
 
-let firstLoad = true;
+let firstLoad       = true;
+let lastFingerprint = "";
+let productMap      = new Map(); // Name → product object, for O(1) stock lookups
 
 function showSkeleton() {
     document.getElementById("products").innerHTML = Array(6).fill(`
@@ -143,15 +189,49 @@ function loadProducts() {
     fetch(API_URL)
         .then(response => response.json())
         .then(products => {
-            firstLoad = false;
+            const fp      = products.map(p => `${p.Name}|${p.Price}|${p.Stock}|${p.Active}`).join(";");
+            const isFirst = firstLoad;
+            firstLoad     = false;
+            if (!isFirst && fp === lastFingerprint) return; // data unchanged — skip full re-render
+            lastFingerprint = fp;
             preprocessProducts(products);
             allProducts = products;
+            productMap  = new Map(products.map(p => [p.Name, p]));
             const displayable = products.filter(p => p._status !== "none");
             renderCategories(displayable);
             applyFilters();
+            if (isFirst) restoreCart();
         })
         .catch(error => console.error(error));
 }
 
 loadProducts();
 setInterval(loadProducts, 5 * 60 * 1000); // refresh every 5 minutes
+
+/* ── Lightbox ── */
+document.getElementById("products").addEventListener("click", e => {
+    const img = e.target.closest(".carousel-img.active, .card > img");
+    if (!img || !img.src) return;
+    document.getElementById("lightbox-img").src = img.src;
+    document.getElementById("lightbox").classList.add("open");
+});
+
+document.getElementById("lightbox").addEventListener("click", () =>
+    document.getElementById("lightbox").classList.remove("open"));
+
+document.getElementById("lightbox-close").addEventListener("click", e => {
+    e.stopPropagation();
+    document.getElementById("lightbox").classList.remove("open");
+});
+
+document.addEventListener("keydown", e => {
+    if (e.key === "Escape") document.getElementById("lightbox").classList.remove("open");
+});
+
+/* ── Back to top ── */
+const backTopBtn = document.getElementById("back-top");
+if (backTopBtn) {
+    window.addEventListener("scroll", () =>
+        backTopBtn.classList.toggle("show", window.scrollY > 300), { passive: true });
+    backTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+}

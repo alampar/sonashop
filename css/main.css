@@ -22,6 +22,9 @@
     padding: 0;
 }
 
+/* Ensure the HTML hidden attribute always wins regardless of CSS display rules */
+[hidden] { display: none !important; }
+
 body {
     font-family: Arial, sans-serif;
     background: #f5f5f5;
@@ -176,6 +179,50 @@ header h1 {
     cursor: not-allowed;
 }
 
+/* ── Inline card qty controls ── */
+.card-qty { margin-top: 8px; }
+
+.card-qty-controls {
+    display: flex;
+    align-items: center;
+    border: 2px solid var(--primary);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--primary-light);
+}
+
+.card-qty-btn {
+    flex: 1;
+    padding: 7px 4px;
+    background: none;
+    border: none;
+    font-size: 1.1rem;
+    font-weight: bold;
+    cursor: pointer;
+    color: var(--primary);
+    transition: background .15s;
+    line-height: 1;
+}
+
+.card-qty-btn:hover:not(:disabled) {
+    background: rgba(108,99,255,.18);
+}
+
+.card-qty-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.card-qty-value {
+    flex: 1;
+    text-align: center;
+    font-weight: bold;
+    font-size: 0.95rem;
+    color: var(--primary);
+    min-width: 28px;
+    pointer-events: none;
+}
+
 .stock-badge {
     font-size: 0.78rem;
     color: #e65100;
@@ -256,6 +303,7 @@ header h1 {
     transform: translateX(100%);
     transition: transform .3s ease;
     box-shadow: -4px 0 20px rgba(0,0,0,.12);
+    will-change: transform;
 }
 
 #cart-drawer.open {
@@ -387,6 +435,45 @@ header h1 {
     text-align: right;
 }
 
+.cart-delivery-note {
+    font-size: 0.8rem;
+    color: var(--warning);
+    text-align: right;
+}
+
+.cart-delivery-note.free {
+    color: var(--success);
+    font-weight: bold;
+}
+
+/* ── Delivery charge row in checkout summary ── */
+.delivery-charge-row {
+    color: var(--warning);
+    font-weight: 500;
+}
+
+.free-delivery-row {
+    color: var(--success);
+}
+
+.free-tag {
+    font-weight: bold;
+    color: var(--success);
+}
+
+/* ── Delivery slot day labels ── */
+.slot-day {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    margin-bottom: 2px;
+}
+
+.slot-today    { color: var(--success); }
+.slot-tomorrow { color: var(--warning); }
+
 /* ── btn-primary ── */
 .btn-primary {
     width: 100%;
@@ -423,6 +510,7 @@ header h1 {
     box-shadow: 0 8px 40px rgba(0,0,0,.18);
     transition: transform .25s ease, opacity .25s ease;
     opacity: 0;
+    will-change: transform, opacity;
 }
 
 #checkout-modal.open {
@@ -458,6 +546,12 @@ header h1 {
     font-weight: bold;
     background: #f9f9f9;
     font-size: 0.95rem;
+}
+
+.subtotal-row {
+    border-top: 2px solid #eee;
+    color: var(--text-muted);
+    font-size: 0.88rem;
 }
 
 /* Checkout form */
@@ -571,6 +665,23 @@ header h1 {
     color: #fff;
 }
 
+.btn-paid {
+    display: block;
+    width: 100%;
+    padding: 13px;
+    border-radius: 10px;
+    font-size: 0.97rem;
+    font-weight: bold;
+    text-align: center;
+    cursor: pointer;
+    border: none;
+    background: #2e7d32;
+    color: #fff;
+    transition: opacity .2s;
+}
+
+.btn-paid:hover { opacity: .88; }
+
 .btn-whatsapp:hover,
 .btn-upi:hover {
     opacity: .88;
@@ -682,6 +793,7 @@ header h1 {
     background: linear-gradient(90deg, #efefef 25%, #e0e0e0 50%, #efefef 75%);
     background-size: 400% 100%;
     animation: skel-shimmer 1.4s ease infinite;
+    will-change: background-position;
 }
 @keyframes skel-shimmer {
     0%   { background-position: 100% 50%; }
@@ -951,4 +1063,141 @@ footer a:hover {
     color: var(--text-light);
     border-top: 1px solid var(--border);
     flex-shrink: 0;
+}
+
+/* ── Toast notification ── */
+#toast {
+    position: fixed;
+    bottom: 90px;
+    left: 50%;
+    transform: translateX(-50%) translateY(12px);
+    background: #222;
+    color: #fff;
+    padding: 10px 22px;
+    border-radius: 24px;
+    font-size: 0.88rem;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 900;
+    transition: opacity .25s, transform .25s;
+}
+#toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+/* ── Lightbox ── */
+#lightbox {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.92);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    cursor: zoom-out;
+}
+#lightbox.open { display: flex; }
+
+#lightbox-img {
+    max-width: 94vw;
+    max-height: 88vh;
+    object-fit: contain;
+    border-radius: 8px;
+    box-shadow: 0 8px 40px rgba(0,0,0,.6);
+}
+
+#lightbox-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 38px;
+    height: 38px;
+    background: rgba(255,255,255,.18);
+    border: 1.5px solid rgba(255,255,255,.3);
+    color: #fff;
+    border-radius: 50%;
+    font-size: 1rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background .2s;
+}
+#lightbox-close:hover { background: rgba(255,255,255,.32); }
+
+/* Make product images show zoom cursor */
+.card > img,
+.carousel-img { cursor: zoom-in; }
+
+/* ── Back to top ── */
+#back-top {
+    position: fixed;
+    bottom: 82px;
+    right: 20px;
+    width: 44px;
+    height: 44px;
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    font-size: 1.4rem;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(108,99,255,.35);
+    opacity: 0;
+    transform: translateY(10px);
+    pointer-events: none;
+    z-index: 50;
+    transition: opacity .3s, transform .3s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+}
+#back-top.show {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: all;
+}
+#back-top:hover { background: var(--primary-dark); }
+
+/* ── WhatsApp float button ── */
+#wa-float {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 52px;
+    height: 52px;
+    background: #25d366;
+    color: #fff;
+    border-radius: 50%;
+    font-size: 1.5rem;
+    text-decoration: none;
+    box-shadow: 0 4px 18px rgba(37,211,102,.45);
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform .2s, box-shadow .2s;
+}
+#wa-float:hover {
+    transform: scale(1.1);
+    box-shadow: 0 6px 22px rgba(37,211,102,.55);
+}
+
+/* ── Minimum order notice ── */
+.min-order-notice {
+    font-size: 0.8rem;
+    color: var(--danger);
+    background: #fff0f0;
+    border: 1px solid #ef9a9a;
+    border-radius: 6px;
+    padding: 6px 10px;
+    text-align: center;
+}
+
+#checkout-btn:disabled {
+    background: #ccc;
+    cursor: not-allowed;
 }
