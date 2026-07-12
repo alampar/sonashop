@@ -33,13 +33,22 @@ function renderProducts(products) {
         return;
     }
     container.innerHTML = products.map(product => {
-        const { _idx: idx, _stock: stock, _imgURL, _status } = product;
+        const { _idx: idx, _stock: stock, _images, _status } = product;
         const inactive   = _status === "inactive";
         const outOfStock = inactive || (!isNaN(stock) && stock === 0);
         const lowStock   = !inactive && !isNaN(stock) && stock > 0 && stock <= 5;
+        const imgs = _images.filter(Boolean);
+        const imageHTML = imgs.length > 1
+            ? `<div class="carousel">
+                ${imgs.map((src, i) => `<img src="${src}" class="carousel-img${i === 0 ? " active" : ""}" alt="${product.Name}" loading="lazy">`).join("")}
+                <div class="carousel-dots">
+                    ${imgs.map((_, i) => `<button class="dot${i === 0 ? " active" : ""}" data-card-idx="${idx}" data-slide="${i}" aria-label="Image ${i + 1}"></button>`).join("")}
+                </div>
+               </div>`
+            : `<img src="${imgs[0] || ""}" alt="${product.Name}" loading="lazy">`;
         return `
         <div class="card">
-            <img src="${_imgURL}" alt="${product.Name}" loading="lazy">
+            ${imageHTML}
             <div class="card-body">
                 <h3>${product.Name}</h3>
                 <p class="description">${product.Description || ""}</p>
@@ -82,7 +91,15 @@ document.getElementById("categories").addEventListener("click", e => {
     activeCategory = btn.dataset.cat;
     applyFilters();
 });
-
+// Carousel dot navigation
+document.getElementById("products").addEventListener("click", e => {
+    const dot = e.target.closest(".dot");
+    if (!dot) return;
+    const slide    = parseInt(dot.dataset.slide);
+    const carousel = dot.closest(".carousel");
+    carousel.querySelectorAll(".carousel-img").forEach((img, i) => img.classList.toggle("active", i === slide));
+    carousel.querySelectorAll(".dot").forEach((d, i) => d.classList.toggle("active", i === slide));
+});
 function debounce(fn, ms) {
     let t;
     return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
@@ -93,7 +110,13 @@ function preprocessProducts(products) {
         p._idx    = i;
         p._status = getActiveStatus(p);
         p._stock  = parseInt(p.Stock);
-        p._imgURL = convertDriveURL(p.ImageURL);
+        // Collect ImageURL1, ImageURL2, ... (up to 5). Falls back to legacy ImageURL.
+        const rawImgs = [];
+        for (let n = 1; n <= 5; n++) { if (p[`ImageURL${n}`]) rawImgs.push(p[`ImageURL${n}`]); }
+        if (!rawImgs.length && p.ImageURL) rawImgs.push(p.ImageURL);
+        p._images = rawImgs.map(convertDriveURL).filter(Boolean);
+        if (!p._images.length) p._images = [""];
+        p._imgURL = p._images[0]; // primary image — used by cart
         p._search = ((p.Name || "") + " " + (p.Description || "")).toLowerCase();
     });
 }

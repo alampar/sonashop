@@ -693,6 +693,53 @@ header h1 {
 .skel-price { height: 17px; width: 35%; margin-bottom: 14px; }
 .skel-btn   { height: 34px; border-radius: 8px; }
 
+/* ── Image carousel ── */
+.carousel {
+    position: relative;
+    background: #eee;
+    overflow: hidden;
+}
+
+.carousel-img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    display: none;
+}
+
+.carousel-img.active {
+    display: block;
+}
+
+.carousel-dots {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+}
+
+.dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(255,255,255,.55);
+    border: 1.5px solid rgba(255,255,255,.8);
+    cursor: pointer;
+    padding: 0;
+    transition: background .2s, transform .2s;
+}
+
+.dot.active {
+    background: #fff;
+    transform: scale(1.25);
+}
+
+.dot:hover {
+    background: rgba(255,255,255,.85);
+}
+
 /* ── Footer ── */
 footer {
     text-align: center;
