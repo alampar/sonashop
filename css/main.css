@@ -519,16 +519,154 @@ header h1 {
     opacity: 1;
 }
 
+/* Full-screen checkout on mobile — prevents keyboard from hiding summary */
+@media (max-width: 520px) {
+    #checkout-modal {
+        top: 0;
+        left: 0;
+        width: 100%;
+        max-height: 100dvh;
+        border-radius: 0;
+        padding: 16px;
+    }
+    #checkout-modal.open {
+        transform: none;
+    }
+}
+
+/* ══ Mobile responsive ══ */
+@media (max-width: 600px) {
+
+    /* Header — tighter, smaller title */
+    header {
+        padding: 12px 14px;
+        gap: 10px;
+    }
+    header h1 {
+        font-size: 1.1rem;
+        flex: 1 1 120px;
+    }
+    #search {
+        flex: 1 1 120px;
+        padding: 8px 12px;
+        font-size: 0.88rem;
+    }
+    #cart-btn {
+        padding: 7px 12px;
+        font-size: 0.9rem;
+    }
+
+    /* Categories */
+    #categories {
+        padding: 10px 14px;
+        gap: 8px;
+    }
+    .cat-btn {
+        padding: 6px 14px;
+        font-size: 0.82rem;
+    }
+
+    /* Product count */
+    #product-count {
+        padding: 0 14px 8px;
+    }
+
+    /* Product grid — 2 columns on phones */
+    #products {
+        grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+        gap: 12px;
+        padding: 0 14px 32px;
+    }
+
+    /* Card */
+    .card > img,
+    .carousel-img,
+    .skel-img {
+        height: 155px;
+    }
+    .card-body {
+        padding: 10px;
+        gap: 4px;
+    }
+    .card-body h3 {
+        font-size: 0.9rem;
+    }
+    .description {
+        font-size: 0.78rem;
+    }
+    .price {
+        font-size: 0.95rem;
+    }
+    .add-to-cart-btn {
+        font-size: 0.82rem;
+        padding: 7px 0;
+    }
+
+    /* Cart drawer — full width */
+    #cart-drawer {
+        width: 100vw;
+    }
+
+    /* Float buttons — slightly smaller, avoid overlap */
+    #wa-float {
+        width: 46px;
+        height: 46px;
+        font-size: 1.25rem;
+        bottom: 16px;
+        right: 16px;
+    }
+    #back-top {
+        width: 40px;
+        height: 40px;
+        font-size: 1.2rem;
+        bottom: 72px;
+        right: 16px;
+    }
+
+    /* Admin panel full width */
+    #admin-panel {
+        width: 100%;
+        border-radius: 0;
+        top: 0;
+        left: 0;
+        transform: none;
+        max-height: 100dvh;
+    }
+    #admin-panel.open {
+        transform: none;
+    }
+
+    /* Checkout actions stack vertically */
+    .checkout-actions {
+        flex-direction: column-reverse;
+    }
+    .checkout-actions #checkout-back {
+        flex: 1;
+    }
+    .checkout-actions .btn-primary {
+        flex: 1;
+    }
+
+    /* Toast position */
+    #toast {
+        bottom: 75px;
+        font-size: 0.82rem;
+        padding: 9px 18px;
+    }
+
+    /* Footer */
+    footer {
+        padding: 16px;
+        font-size: 0.78rem;
+    }
+}
+
 #checkout-modal h2 {
     font-size: 1.2rem;
 }
 
 /* Order summary */
 #checkout-summary {
-    position: sticky;
-    top: -28px; /* accounts for modal padding */
-    z-index: 2;
-    background: #fff;
     border: 1px solid #eee;
     border-radius: 10px;
     overflow: hidden;

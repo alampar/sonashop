@@ -45,7 +45,6 @@
 <div id="checkout-overlay"></div>
 <div id="checkout-modal" role="dialog" aria-modal="true" aria-label="Checkout">
     <h2>Place Order</h2>
-    <div id="checkout-summary"></div>
     <form id="checkout-form">
         <label>Name<input type="text" id="cust-name" placeholder="Your name" autocomplete="name" required></label>
         <label>Phone<input type="tel" id="cust-phone" placeholder="10-digit number" pattern="[0-9]{10}" autocomplete="tel" required></label>
@@ -67,6 +66,7 @@
                 </label>
             </div>
         </fieldset>
+        <div id="checkout-summary"></div>
         <div class="checkout-actions">
             <button type="button" id="checkout-back">&#8592; Back</button>
             <button type="submit" class="btn-primary">Confirm Order</button>
