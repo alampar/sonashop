@@ -56,8 +56,28 @@ function renderAdminPanel() {
 
 /* ── Open / close ── */
 
+function renderSlotControls() {
+    const disabled = JSON.parse(localStorage.getItem("sona_disabled_slots") || "[]");
+    document.getElementById("admin-slot-controls").innerHTML = DELIVERY_SLOTS.map((slot, i) =>
+        `<div class="admin-toggle-row">
+            <div class="admin-toggle-info">
+                <span class="admin-toggle-label">${slot.icon} ${slot.label}</span>
+                <span class="admin-toggle-desc">Disable this slot</span>
+            </div>
+            <label class="toggle-switch">
+                <input type="checkbox" class="ctrl-slot-toggle" data-idx="${i}"${disabled.includes(i) ? " checked" : ""}>
+                <span class="toggle-slider"></span>
+            </label>
+        </div>`
+    ).join("");
+}
+
 function openAdminPanel() {
     renderAdminPanel();
+    renderSlotControls();
+    // Sync control toggles with current stored state
+    document.getElementById("ctrl-shop-closed").checked  = localStorage.getItem("sona_shop_closed") === "1";
+    document.getElementById("ctrl-delivery-off").checked = localStorage.getItem("sona_delivery_disabled") === "1";
     document.getElementById("admin-panel").classList.add("open");
     document.getElementById("admin-overlay").classList.add("show");
 }
@@ -112,4 +132,24 @@ document.getElementById("admin-refresh").addEventListener("click", () => {
     loadProducts();
     // Re-render panel once data has loaded
     setTimeout(renderAdminPanel, 1500);
+});
+
+// Shop control toggles
+document.getElementById("ctrl-shop-closed").addEventListener("change", e => {
+    localStorage.setItem("sona_shop_closed", e.target.checked ? "1" : "0");
+    applyShopSettings();
+});
+document.getElementById("ctrl-delivery-off").addEventListener("change", e => {
+    localStorage.setItem("sona_delivery_disabled", e.target.checked ? "1" : "0");
+    applyShopSettings();
+});
+
+// Slot toggle event delegation (rows are dynamically rendered)
+document.getElementById("admin-slot-controls").addEventListener("change", e => {
+    const cb = e.target.closest(".ctrl-slot-toggle");
+    if (!cb) return;
+    const idx      = parseInt(cb.dataset.idx);
+    let disabled   = JSON.parse(localStorage.getItem("sona_disabled_slots") || "[]");
+    disabled       = cb.checked ? [...new Set([...disabled, idx])] : disabled.filter(i => i !== idx);
+    localStorage.setItem("sona_disabled_slots", JSON.stringify(disabled));
 });

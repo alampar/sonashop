@@ -5,6 +5,7 @@ const SHOP_NAME               = "Sona Stationery & Gifts Corner";
 const DELIVERY_CHARGE         = 20;  // ₹ charged when order is below threshold
 const FREE_DELIVERY_THRESHOLD = 199; // free delivery at or above this amount
 const MINIMUM_ORDER           = 0;   // set to e.g. 99 to enforce a minimum; 0 = disabled
+const GIFT_PACK_CHARGE        = 30;  // ₹ charged for optional gift packing
 
 // Slot end hour (24h) — if current hour ≥ cutoffHour the slot is for Tomorrow
 const DELIVERY_SLOTS = [
@@ -70,6 +71,58 @@ function getStock(product) {
 // Accepts a pre-computed subtotal to avoid a redundant cartTotal() call
 function getDeliveryCharge(subtotal = cartTotal()) {
     return subtotal < FREE_DELIVERY_THRESHOLD ? DELIVERY_CHARGE : 0;
+}
+
+/* ── Order number generator ── */
+// Format: SON-DDMMYYYY-NNN  e.g. SON-16072026-001
+// Counter is per-day and stored in localStorage; resets automatically each new day.
+function generateOrderNumber() {
+    const now     = new Date();
+    const dd      = String(now.getDate()).padStart(2, "0");
+    const mm      = String(now.getMonth() + 1).padStart(2, "0");
+    const yyyy    = now.getFullYear();
+    const dateKey = `${dd}${mm}${yyyy}`;
+
+    let stored = {};
+    try { stored = JSON.parse(localStorage.getItem("sona_order_seq") || "{}"); } catch (e) {}
+
+    const count = (stored.date === dateKey ? stored.count : 0) + 1;
+    localStorage.setItem("sona_order_seq", JSON.stringify({ date: dateKey, count }));
+
+    return `SON-${dateKey}-${String(count).padStart(3, "0")}`;
+}
+
+/* ── Fulfillment helpers ── */
+function isPickup() {
+    return document.querySelector('input[name="fulfillment"]:checked')?.value === "pickup";
+}
+
+function toggleDeliveryFields(showDelivery) {
+    const fields = document.getElementById("delivery-fields");
+    const addrEl = document.getElementById("cust-address");
+    fields.hidden   = !showDelivery;
+    addrEl.required = showDelivery;
+}
+
+/* ── Shop settings (applied by admin toggles) ── */
+function applyShopSettings() {
+    const closed     = localStorage.getItem("sona_shop_closed") === "1";
+    const noDelivery = localStorage.getItem("sona_delivery_disabled") === "1";
+
+    // Shop closed banner + checkout button
+    document.getElementById("shop-closed-banner").hidden = !closed;
+    checkoutBtnEl.disabled = closed || (MINIMUM_ORDER > 0 && cartTotal() < MINIMUM_ORDER);
+
+    // Delivery option visibility
+    const deliveryLabel = document.querySelector('input[name="fulfillment"][value="delivery"]')?.closest("label");
+    if (deliveryLabel) deliveryLabel.hidden = noDelivery;
+
+    // If delivery just got disabled while it was selected, switch to pickup
+    if (noDelivery) {
+        const pickupOpt = document.querySelector('input[name="fulfillment"][value="pickup"]');
+        if (pickupOpt) { pickupOpt.checked = true; }
+        toggleDeliveryFields(false);
+    }
 }
 
 /* ── Cart state ── */
@@ -154,7 +207,7 @@ function renderCart() {
     cartTotalEl.textContent = subtotal.toFixed(2);
     const remaining = FREE_DELIVERY_THRESHOLD - subtotal;
     if (remaining > 0) {
-        cartDeliveryNoteEl.textContent = `\u20b9${remaining.toFixed(0)} more for free delivery`;
+        cartDeliveryNoteEl.textContent = `Add \u20b9${remaining.toFixed(0)} more to get FREE delivery (delivery charge: \u20b9${DELIVERY_CHARGE})`;
         cartDeliveryNoteEl.className = "cart-delivery-note";
     } else {
         cartDeliveryNoteEl.textContent = "\u2713 Free delivery!";
@@ -166,23 +219,37 @@ function renderCart() {
         checkoutBtnEl.disabled = true;
     } else {
         minOrderNoticeEl.hidden = true;
-        checkoutBtnEl.disabled = false;
+        // Keep button disabled if shop is closed
+        checkoutBtnEl.disabled = localStorage.getItem("sona_shop_closed") === "1";
     }
 }
 
 function renderCheckoutSummary() {
-    const subtotal = cartTotal();
-    const delivery = getDeliveryCharge(subtotal);
-    const total    = subtotal + delivery;
-    const deliveryRow = delivery > 0
-        ? `<div class="summary-row delivery-charge-row">
-               <span>&#128666; Delivery Charge</span>
-               <span>&#8377;${delivery.toFixed(2)}</span>
-           </div>`
-        : `<div class="summary-row free-delivery-row">
-               <span>&#128666; Delivery</span>
+    const pickup    = isPickup();
+    const subtotal  = cartTotal();
+    const delivery  = pickup ? 0 : getDeliveryCharge(subtotal);
+    const giftPack  = document.getElementById("gift-pack-check")?.checked ? GIFT_PACK_CHARGE : 0;
+    const total     = subtotal + delivery + giftPack;
+    const deliveryRow = pickup
+        ? `<div class="summary-row pickup-row">
+               <span>&#127978; Pickup from Shop</span>
                <span class="free-tag">FREE</span>
-           </div>`;
+           </div>`
+        : (delivery > 0
+            ? `<div class="summary-row delivery-charge-row">
+                   <span>&#128666; Delivery Charge</span>
+                   <span>&#8377;${delivery.toFixed(2)}</span>
+               </div>`
+            : `<div class="summary-row free-delivery-row">
+                   <span>&#128666; Delivery</span>
+                   <span class="free-tag">FREE</span>
+               </div>`);
+    const giftPackRow = giftPack > 0
+        ? `<div class="summary-row gift-pack-row">
+               <span>&#127873; Gift Packing</span>
+               <span>&#8377;${giftPack.toFixed(2)}</span>
+           </div>`
+        : "";
     document.getElementById("checkout-summary").innerHTML =
         cart.map(item => `
             <div class="summary-row">
@@ -194,7 +261,7 @@ function renderCheckoutSummary() {
             <span>Subtotal</span>
             <span>&#8377;${subtotal.toFixed(2)}</span>
         </div>` +
-        deliveryRow + `
+        deliveryRow + giftPackRow + `
         <div class="summary-row summary-total">
             <span>Total Payable</span>
             <span>&#8377;${total.toFixed(2)}</span>
@@ -203,7 +270,7 @@ function renderCheckoutSummary() {
 
 /* ── Phase 4: WhatsApp & UPI helpers ── */
 
-function buildWhatsAppURL(name, phone, address, paymentMethod, total, delivery, slot) {
+function buildWhatsAppURL(name, phone, address, paymentMethod, total, delivery, giftPack, slot, pickup, orderNo) {
     const lines = cart.map(item => {
         const id = item.product.ProductID ? `[${item.product.ProductID}] ` : "";
         return `  \u2022 ${id}${item.product.Name} \u00d7 ${item.qty} \u2014 \u20b9${((item.product._price ?? (parseFloat(item.product.Price) || 0)) * item.qty).toFixed(2)}`;
@@ -211,22 +278,31 @@ function buildWhatsAppURL(name, phone, address, paymentMethod, total, delivery, 
     const paymentLine  = paymentMethod === "upi"
         ? "\ud83d\udcb3 Payment: UPI / GPay"
         : "\ud83d\udcb5 Payment: Cash on Delivery";
-    const deliveryLine = delivery > 0
-        ? `\n\ud83d\ude9a Delivery Charge: \u20b9${delivery.toFixed(2)}`
-        : "\n\ud83d\ude9a Delivery: FREE";
+    const fulfillmentLine = pickup
+        ? "\n\ud83c\udfe0 Fulfillment: Pickup from Shop (no delivery charge)"
+        : (delivery > 0
+            ? `\n\ud83d\ude9a Delivery Charge: \u20b9${delivery.toFixed(2)}`
+            : "\n\ud83d\ude9a Delivery: FREE");
+    const giftPackLine = giftPack > 0
+        ? `\n\ud83c\udf81 Gift Packing: \u20b9${giftPack.toFixed(2)}`
+        : "";
+    const addressLine = pickup ? "" : `\n\ud83d\udccd Address: ${address}`;
+    const slotLine    = pickup
+        ? "\ud83c\udfe0 Pickup from Shop"
+        : `\u23f0 Delivery Slot: ${slot}`;
     const message =
 `\ud83d\uded2 New Order \u2014 ${SHOP_NAME}
+\ud83d\udcdd Order No: ${orderNo}
 
 \ud83d\udc64 Name: ${name}
-\ud83d\udcde Phone: ${phone}
-\ud83d\udccd Address: ${address}
+\ud83d\udcde Phone: ${phone}${addressLine}
 
 \ud83d\udce6 Items:
 ${lines}
-${deliveryLine}
+${fulfillmentLine}${giftPackLine}
 \ud83d\udcb0 Total: \u20b9${total.toFixed(2)}
 ${paymentLine}
-\u23f0 Delivery Slot: ${slot}
+${slotLine}
 
 Please confirm my order. Thank you!`;
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
@@ -284,7 +360,14 @@ function openURL(url) {
 
 function renderSlots() {
     const currentHour = new Date().getHours();
-    document.getElementById("slot-options").innerHTML = DELIVERY_SLOTS.map((slot, i) => {
+    const disabled    = JSON.parse(localStorage.getItem("sona_disabled_slots") || "[]");
+    const available   = DELIVERY_SLOTS.filter((_, i) => !disabled.includes(i));
+    if (available.length === 0) {
+        document.getElementById("slot-options").innerHTML =
+            `<p class="slot-none-msg">No delivery slots available right now.</p>`;
+        return;
+    }
+    document.getElementById("slot-options").innerHTML = available.map(slot => {
         const tomorrow = currentHour >= slot.cutoffHour;
         const dayLabel = tomorrow ? "Tomorrow" : "Today";
         const value    = `${dayLabel}, ${slot.label}`;
@@ -312,6 +395,13 @@ function closeCart() {
 function openCheckout() {
     if (cart.length === 0) return;
     closeCart();
+    // Reset fulfillment — default to delivery unless admin has disabled it
+    const noDelivery    = localStorage.getItem("sona_delivery_disabled") === "1";
+    const deliveryRadio = document.querySelector('input[name="fulfillment"][value="delivery"]');
+    const pickupRadio   = document.querySelector('input[name="fulfillment"][value="pickup"]');
+    if (!noDelivery && deliveryRadio) { deliveryRadio.checked = true; }
+    if (noDelivery  && pickupRadio)  { pickupRadio.checked   = true; }
+    toggleDeliveryFields(!noDelivery);
     renderCheckoutSummary();
     renderSlots();
     document.getElementById("checkout-form").hidden = false;
@@ -353,6 +443,17 @@ document.getElementById("checkout-back").addEventListener("click", () => {
 });
 document.getElementById("continue-shopping").addEventListener("click", closeCheckout);
 
+// Toggle delivery fields + re-render summary when fulfillment type changes
+document.querySelectorAll('input[name="fulfillment"]').forEach(radio => {
+    radio.addEventListener("change", e => {
+        toggleDeliveryFields(e.target.value === "delivery");
+        renderCheckoutSummary();
+    });
+});
+
+// Re-render checkout summary when gift packing is toggled
+document.getElementById("gift-pack-check").addEventListener("change", renderCheckoutSummary);
+
 // Auto-open WhatsApp when customer confirms UPI payment
 document.getElementById("paid-btn").addEventListener("click", () => {
     const waURL = document.getElementById("paid-btn").dataset.wa;
@@ -368,22 +469,25 @@ document.getElementById("checkout-form").addEventListener("submit", e => {
     e.preventDefault();
 
     // Custom slot validation
+    const pickup      = isPickup();
     const slotChecked = document.querySelector('input[name="slot"]:checked');
-    if (!slotChecked) {
+    if (!pickup && !slotChecked) {
         showToast("\u26a0\ufe0f Please select a delivery slot");
         document.getElementById("slot-options").scrollIntoView({ behavior: "smooth", block: "center" });
         return;
     }
     const name          = document.getElementById("cust-name").value.trim();
     const phone         = document.getElementById("cust-phone").value.trim();
-    const address       = document.getElementById("cust-address").value.trim();
+    const address       = pickup ? "" : document.getElementById("cust-address").value.trim();
     const paymentMethod = document.querySelector('input[name="payment"]:checked').value;
-    const slot          = slotChecked.value;
+    const slot          = pickup ? "Pickup from Shop" : slotChecked.value;
     const subtotal      = cartTotal();
-    const delivery      = getDeliveryCharge(subtotal); // pass subtotal — avoids second cartTotal() call
-    const finalTotal    = subtotal + delivery;
+    const delivery      = pickup ? 0 : getDeliveryCharge(subtotal);
+    const giftPack      = document.getElementById("gift-pack-check")?.checked ? GIFT_PACK_CHARGE : 0;
+    const finalTotal    = subtotal + delivery + giftPack;
     const isCOD         = paymentMethod === "cod";
-    const whatsappURL   = buildWhatsAppURL(name, phone, address, paymentMethod, finalTotal, delivery, slot);
+    const orderNo       = generateOrderNumber();
+    const whatsappURL   = buildWhatsAppURL(name, phone, address, paymentMethod, finalTotal, delivery, giftPack, slot, pickup, orderNo);
 
     // Snapshot cart before clearing
     const orderSnapshot = cart.map(item => ({ product: item.product, qty: item.qty }));
@@ -393,8 +497,9 @@ document.getElementById("checkout-form").addEventListener("submit", e => {
     updateStockInSheet(orderSnapshot);
 
     // Switch to success view
-    document.getElementById("checkout-form").hidden = true;
-    document.getElementById("order-success").hidden = false;
+    document.getElementById("checkout-form").hidden  = true;
+    document.getElementById("order-success").hidden  = false;
+    document.getElementById("order-number").textContent = orderNo;
 
     if (isCOD) {
         openURL(whatsappURL); // WhatsApp opens immediately for COD
@@ -428,3 +533,4 @@ if (_waFloat) _waFloat.href = `https://wa.me/${WHATSAPP_NUMBER}`;
 
 // Initialise cart display
 renderCart();
+applyShopSettings();

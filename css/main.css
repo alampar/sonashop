@@ -65,6 +65,17 @@ header h1 {
     border-color: #6c63ff;
 }
 
+/* ── Shop closed banner ── */
+#shop-closed-banner {
+    background: #c62828;
+    color: #fff;
+    text-align: center;
+    padding: 13px 20px;
+    font-size: 0.95rem;
+    font-weight: bold;
+    letter-spacing: 0.02em;
+}
+
 /* ── Category filters ── */
 #categories {
     display: flex;
@@ -768,6 +779,21 @@ header h1 {
     font-size: 2.5rem;
 }
 
+.order-number {
+    display: inline-block;
+    background: #f0eeff;
+    color: #6c63ff;
+    font-family: monospace;
+    font-size: 1rem;
+    font-weight: bold;
+    letter-spacing: 0.04em;
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1.5px solid #c5bfff;
+    margin: 4px 0 8px;
+    user-select: all;
+}
+
 #order-success h3 {
     font-size: 1.2rem;
 }
@@ -907,6 +933,68 @@ header h1 {
     padding: 10px 14px;
     text-align: center;
     width: 100%;
+}
+
+/* Gift packing */
+.gift-pack-fieldset {
+    margin-top: 0;
+}
+
+.gift-pack-opt {
+    display: block;
+    cursor: pointer;
+    margin-top: 8px;
+}
+
+.gift-pack-opt input[type="checkbox"] {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.gift-pack-opt span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border: 1.5px solid #ddd;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    transition: border-color .2s, background .2s, color .2s;
+}
+
+.gift-pack-opt input[type="checkbox"]:checked + span {
+    border-color: #e91e8c;
+    background: #fff0f7;
+    color: #c0006e;
+    font-weight: bold;
+}
+
+.gift-pack-opt span:hover {
+    border-color: #e91e8c;
+}
+
+.gift-pack-price {
+    margin-left: auto;
+    color: #e91e8c;
+    font-weight: bold;
+    font-size: 0.85rem;
+}
+
+.gift-pack-row {
+    color: #c0006e;
+}
+
+.pickup-row {
+    color: #2e7d32;
+}
+
+/* Delivery fields wrapper — keep inner items in the same flex rhythm as the form */
+#delivery-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
 /* ── After-hours delivery notice ── */
@@ -1105,6 +1193,101 @@ footer a:hover {
     flex-shrink: 0;
 }
 .admin-header h2 { font-size: 1.1rem; }
+
+/* Admin shop controls */
+.admin-controls {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.admin-toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.admin-toggle-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.admin-toggle-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text);
+}
+.admin-toggle-desc {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+}
+/* Toggle switch */
+.toggle-switch {
+    position: relative;
+    display: inline-block;
+    width: 46px;
+    height: 26px;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+.toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.toggle-slider {
+    position: absolute;
+    inset: 0;
+    background: #ccc;
+    border-radius: 26px;
+    transition: background .2s;
+}
+.toggle-slider::before {
+    content: "";
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    left: 3px;
+    top: 3px;
+    background: #fff;
+    border-radius: 50%;
+    transition: transform .2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,.25);
+}
+.toggle-switch input:checked + .toggle-slider {
+    background: #6c63ff;
+}
+#ctrl-shop-closed:checked + .toggle-slider {
+    background: #c62828;
+}
+.toggle-switch input:checked + .toggle-slider::before {
+    transform: translateX(20px);
+}
+
+/* Slot section divider */
+.admin-controls-divider {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--text-muted);
+    padding-top: 4px;
+    border-top: 1px solid var(--border);
+    margin-top: 2px;
+}
+
+/* Disabled slot toggle — orange */
+.ctrl-slot-toggle:checked + .toggle-slider {
+    background: #e65100;
+}
+
+/* No-slots message in checkout */
+.slot-none-msg {
+    font-size: 0.85rem;
+    color: #c62828;
+    padding: 8px 2px;
+}
 .admin-header-actions {
     display: flex;
     gap: 8px;
